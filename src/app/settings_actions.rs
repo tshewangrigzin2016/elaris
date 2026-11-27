@@ -472,7 +472,10 @@ impl super::AppState {
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let result: std::io::Result<std::process::Child> = Err(std::io::Error::new(
             std::io::ErrorKind::Unsupported,
-            "opening config.toml is not supported on this platform",
+            format!(
+                "opening {} is not supported on this platform",
+                path.display()
+            ),
         ));
         if let Err(error) = result {
             self.configuration_issue = Some(format!("Cannot open config.toml: {error}"));

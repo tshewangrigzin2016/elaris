@@ -107,6 +107,13 @@ impl super::AppState {
         self.request_window_unload(true, tx);
     }
 
+    #[cfg_attr(
+        not(any(elaris_ui = "linux", target_os = "macos")),
+        allow(
+            dead_code,
+            reason = "only the Linux and macOS close paths ask pages to unload"
+        )
+    )]
     fn request_window_unload(&mut self, quit: bool, tx: &mut Tx) {
         let targets = self.browser.tabs().iter().map(Tab::id).collect();
         if self.closing_tabs.is_some() {
