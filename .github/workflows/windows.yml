@@ -76,6 +76,10 @@ jobs:
         shell: bash
         run: cargo build --locked --release --bin elaris
 
+      - name: Run Clippy
+        shell: bash
+        run: cargo clippy --locked --release --bin elaris -- -D warnings
+
       - name: Package the MSI
         shell: pwsh
         run: |
@@ -84,6 +88,31 @@ jobs:
             -ProductVersion $env:ELARIS_MSI_VERSION `
             -DisplayVersion $env:ELARIS_VERSION `
             -OutputPath "dist/Elaris-$env:ELARIS_VERSION-windows-x64.msi"
+
+      - name: Install and uninstall the MSI
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path "dist/Elaris-$env:ELARIS_VERSION-windows-x64.msi").Path
+          $log = Join-Path (Get-Location) "build/windows/install.log"
+          New-Item -ItemType Directory -Force -Path (Split-Path $log -Parent) | Out-Null
+
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v `"$log`"" -Wait -PassThru
+          if ($install.ExitCode -ne 0) {
+            Get-Content $log -Tail 60
+            throw "msiexec could not install the package (exit code $($install.ExitCode))"
+          }
+
+          $exe = Join-Path $env:ProgramFiles "Elaris\elaris.exe"
+          $shortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Elaris.lnk"
+          if (-not (Test-Path -LiteralPath $exe)) { throw "The MSI did not install $exe" }
+          if (-not (Test-Path -LiteralPath $shortcut)) { throw "The MSI did not create $shortcut" }
+
+          $remove = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v `"$log`"" -Wait -PassThru
+          if ($remove.ExitCode -ne 0) {
+            Get-Content $log -Tail 60
+            throw "msiexec could not remove the package (exit code $($remove.ExitCode))"
+          }
+          if (Test-Path -LiteralPath $exe) { throw "Removing the MSI left $exe behind" }
 
       - name: Package checksums and build information
         shell: bash
