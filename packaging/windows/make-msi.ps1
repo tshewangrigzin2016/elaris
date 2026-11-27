@@ -95,7 +95,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "candle.exe failed with exit code $LASTEXITCODE"
 }
 
-& $light -nologo -ext WixUIExtension -cultures:en-us -out $output (Join-Path $work "Elaris.wixobj")
+& $light -nologo -ext WixUIExtension -cultures:en-us -pdb (Join-Path $work "Elaris.wixpdb") -out $output (Join-Path $work "Elaris.wixobj")
 if ($LASTEXITCODE -ne 0) {
     throw "light.exe failed with exit code $LASTEXITCODE"
 }
