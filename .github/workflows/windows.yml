@@ -1,0 +1,106 @@
+name: Windows
+
+# Builds the Windows x64 MSI. Windows has no Ladybird engine yet, so this package ships the browser
+# interface only; the About panel says the engine is unavailable.
+#
+# Run it by hand from the Actions tab, or release.yml calls it to add the installer to a release.
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "stable for tagged releases, canary for the nightly build"
+        type: string
+        default: stable
+  workflow_call:
+    inputs:
+      channel:
+        description: "stable for tagged releases, canary for the nightly build"
+        type: string
+        default: stable
+
+permissions:
+  contents: read
+
+jobs:
+  msi:
+    name: Windows installer (x64)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Name this build
+        shell: bash
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          if [ "$CHANNEL" = canary ]; then
+            version="canary-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+            channel=canary
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            version="$GITHUB_REF_NAME"
+            channel=stable
+            if [[ "$version" == *alpha* ]]; then
+              channel=alpha
+            fi
+          else
+            version=dev
+            channel=alpha
+          fi
+          # The MSI version is three numbers; the release name carries the prerelease suffix.
+          if [[ "$version" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+            msi_version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+          else
+            msi_version="$(sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' Cargo.toml | head -1)"
+          fi
+          {
+            echo "ELARIS_VERSION=$version"
+            echo "ELARIS_CHANNEL=$channel"
+            echo "ELARIS_MSI_VERSION=${msi_version:-0.1.0}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build Elaris
+        shell: bash
+        run: cargo build --locked --release --bin elaris
+
+      - name: Package the MSI
+        shell: pwsh
+        run: |
+          ./packaging/windows/make-msi.ps1 `
+            -Executable target/release/elaris.exe `
+            -ProductVersion $env:ELARIS_MSI_VERSION `
+            -DisplayVersion $env:ELARIS_VERSION `
+            -OutputPath "dist/Elaris-$env:ELARIS_VERSION-windows-x64.msi"
+
+      - name: Package checksums and build information
+        shell: bash
+        run: |
+          msi="dist/Elaris-${ELARIS_VERSION}-windows-x64.msi"
+          test -s "$msi"
+          cat > dist/BUILD-INFO.txt <<EOF
+          Elaris ${ELARIS_VERSION} (Windows x64)
+          Elaris commit: ${GITHUB_SHA}
+          Ladybird commit: $(git rev-parse HEAD:vendor/ladybird)
+          Rune revision: $(grep -m1 'rev = ' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
+          Web engine: not included; Ladybird has no Windows port yet, so this build is the browser interface only
+          MSI version: ${ELARIS_MSI_VERSION}
+          EOF
+          cp dist/BUILD-INFO.txt "dist/Elaris-${ELARIS_VERSION}-windows-x64.BUILD-INFO.txt"
+          (cd dist && sha256sum "$(basename "$msi")" > "$(basename "$msi").sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elaris-windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

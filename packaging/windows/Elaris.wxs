@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Windows installer: a per-machine MSI that installs elaris.exe, its icon, and the license, and puts
+  Elaris in the Start menu. Ladybird has no Windows port, so this build ships the browser interface only.
+
+  candle.exe supplies the variables, and make-msi.ps1 sets them:
+  ProductVersion is the MSI's numeric version, DisplayVersion the release name shown in Windows.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+      Id="*"
+      Name="Elaris"
+      Language="1033"
+      Version="$(var.ProductVersion)"
+      Manufacturer="Elaris"
+      UpgradeCode="2034C5E9-FD04-445B-912C-BCB03EC454A0">
+
+    <Package
+        Id="*"
+        InstallerVersion="500"
+        Compressed="yes"
+        InstallScope="perMachine"
+        Platform="x64"
+        Description="Elaris web browser"
+        Comments="$(var.DisplayVersion)" />
+
+    <!-- Same-version upgrades are allowed so replacing a canary build works even though its version does not change. -->
+    <MajorUpgrade
+        AllowSameVersionUpgrades="yes"
+        DowngradeErrorMessage="A newer version of Elaris is already installed." />
+
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="ElarisIcon" SourceFile="$(var.IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="ElarisIcon" />
+    <Property Id="ARPCOMMENTS" Value="$(var.DisplayVersion)" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <UIRef Id="WixUI_InstallDir" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Elaris">
+          <Component Id="ElarisExecutable" Guid="3FA7EDAE-0B01-4CAF-BB95-21ABA5736695" Win64="yes">
+            <File Id="ElarisExe" Source="$(var.Executable)" KeyPath="yes">
+              <Shortcut
+                  Id="ElarisStartMenuShortcut"
+                  Directory="ProgramMenuFolder"
+                  Name="Elaris"
+                  Description="Elaris web browser"
+                  WorkingDirectory="INSTALLDIR"
+                  Icon="ElarisIcon"
+                  Advertise="yes" />
+            </File>
+          </Component>
+          <Component Id="ElarisLicense" Guid="BD8690D3-5DBC-4D41-BDFA-86E608FD0F3D" Win64="yes">
+            <File Id="ElarisLicenseFile" Source="$(var.LicenseFile)" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <Feature Id="Elaris" Title="Elaris" Level="1">
+      <ComponentRef Id="ElarisExecutable" />
+      <ComponentRef Id="ElarisLicense" />
+    </Feature>
+  </Product>
+</Wix>

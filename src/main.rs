@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+// A release build has no console window on Windows; a debug build keeps it so logs stay visible.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
 mod browser;

@@ -1,0 +1,104 @@
+# Builds the Windows installer from a release build of elaris.exe.
+#
+# WiX Toolset 3 is expected on PATH, under WIX, or in its usual install folder. The MSI is per-machine and
+# installs into Program Files, so installing it needs administrator approval.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string] $Executable,
+    [Parameter(Mandatory)][string] $ProductVersion,
+    [Parameter(Mandatory)][string] $DisplayVersion,
+    [Parameter(Mandatory)][string] $OutputPath
+)
+
+$ErrorActionPreference = "Stop"
+
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+
+function Resolve-RepoPath([string] $Path) {
+    if ([System.IO.Path]::IsPathRooted($Path)) {
+        return (Resolve-Path -LiteralPath $Path).Path
+    }
+    return (Resolve-Path -LiteralPath (Join-Path $root $Path)).Path
+}
+
+function New-OutputPath([string] $Path) {
+    $full = [System.IO.Path]::GetFullPath($(if ([System.IO.Path]::IsPathRooted($Path)) { $Path } else { Join-Path $root $Path }))
+    $directory = Split-Path -Parent $full
+    if ($directory) {
+        New-Item -ItemType Directory -Force -Path $directory | Out-Null
+    }
+    return $full
+}
+
+function Find-WixBin {
+    $candidates = @()
+    if ($env:WIX) {
+        $candidates += (Join-Path $env:WIX "bin")
+    }
+    $programFiles = $env:ProgramFiles
+    $programFilesX86 = ${env:ProgramFiles(x86)}
+    foreach ($base in @($programFilesX86, $programFiles)) {
+        if ($base) {
+            $candidates += (Join-Path $base "WiX Toolset v3.14\bin")
+            $candidates += (Join-Path $base "WiX Toolset v3.11\bin")
+        }
+    }
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path -LiteralPath (Join-Path $candidate "candle.exe"))) {
+            return $candidate
+        }
+    }
+    $command = Get-Command candle.exe -ErrorAction SilentlyContinue
+    if ($command) {
+        return (Split-Path -Parent $command.Source)
+    }
+    throw "WiX Toolset 3 was not found. Install it, add its bin folder to PATH, or set WIX to its install directory."
+}
+
+# Windows Installer's version fields are numbers only: major and minor fit in 255, the build in 65535.
+if ($ProductVersion -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
+    throw "The MSI product version must be three numbers, not '$ProductVersion'."
+}
+if ([int]$Matches[1] -gt 255 -or [int]$Matches[2] -gt 255 -or [int]$Matches[3] -gt 65535) {
+    throw "The MSI product version '$ProductVersion' is out of range."
+}
+
+$executablePath = Resolve-RepoPath $Executable
+$icon = Join-Path $PSScriptRoot "elaris.ico"
+$license = Join-Path $root "LICENSE"
+$licenseRtf = Join-Path $PSScriptRoot "License.rtf"
+$output = New-OutputPath $OutputPath
+$work = Join-Path $root "build\windows\msi"
+
+if (-not (Test-Path -LiteralPath $executablePath)) {
+    throw "The executable '$executablePath' does not exist; build it with 'cargo build --release' first."
+}
+if (Test-Path -LiteralPath $work) {
+    Remove-Item -LiteralPath $work -Recurse -Force
+}
+New-Item -ItemType Directory -Force -Path $work | Out-Null
+
+$wix = Find-WixBin
+$candle = Join-Path $wix "candle.exe"
+$light = Join-Path $wix "light.exe"
+
+& $candle -nologo -arch x64 -ext WixUIExtension `
+    "-dProductVersion=$ProductVersion" `
+    "-dDisplayVersion=$DisplayVersion" `
+    "-dExecutable=$executablePath" `
+    "-dIconFile=$icon" `
+    "-dLicenseFile=$license" `
+    "-dLicenseRtf=$licenseRtf" `
+    -out $work `
+    (Join-Path $PSScriptRoot "Elaris.wxs")
+if ($LASTEXITCODE -ne 0) {
+    throw "candle.exe failed with exit code $LASTEXITCODE"
+}
+
+& $light -nologo -ext WixUIExtension -cultures:en-us -out $output (Join-Path $work "Elaris.wixobj")
+if ($LASTEXITCODE -ne 0) {
+    throw "light.exe failed with exit code $LASTEXITCODE"
+}
+
+$size = [math]::Round((Get-Item -LiteralPath $output).Length / 1MB, 1)
+Write-Host "Built $output ($size MB)"
