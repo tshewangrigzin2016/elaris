@@ -89,7 +89,7 @@ $light = Join-Path $wix "light.exe"
     "-dIconFile=$icon" `
     "-dLicenseFile=$license" `
     "-dLicenseRtf=$licenseRtf" `
-    -out $work `
+    -out (Join-Path $work "Elaris.wixobj") `
     (Join-Path $PSScriptRoot "Elaris.wxs")
 if ($LASTEXITCODE -ne 0) {
     throw "candle.exe failed with exit code $LASTEXITCODE"

@@ -38,6 +38,9 @@ jobs:
           components: clippy
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          # A failed packaging step should not also throw away the compiled dependencies.
+          cache-on-failure: true
 
       - name: Name this build
         shell: bash
