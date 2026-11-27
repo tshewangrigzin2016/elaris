@@ -34,7 +34,6 @@
     <Icon Id="ElarisIcon" SourceFile="$(var.IconFile)" />
     <Property Id="ARPPRODUCTICON" Value="ElarisIcon" />
     <Property Id="ARPCOMMENTS" Value="$(var.DisplayVersion)" />
-    <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPNOREPAIR" Value="1" />
 
     <UIRef Id="WixUI_InstallDir" />
