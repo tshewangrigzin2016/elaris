@@ -30,6 +30,39 @@ function New-OutputPath([string] $Path) {
     return $full
 }
 
+function Find-VCRuntime {
+    $roots = @()
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+    if ($vswhere -and (Test-Path -LiteralPath $vswhere)) {
+        $roots += ("$( & $vswhere -latest -products * -property installationPath )".Trim())
+    }
+    $visualStudio = Join-Path $env:ProgramFiles "Microsoft Visual Studio"
+    if (Test-Path -LiteralPath $visualStudio) {
+        $roots += (Get-ChildItem -LiteralPath $visualStudio -Directory | ForEach-Object { $_.FullName })
+    }
+    foreach ($root in $roots) {
+        if (-not $root) {
+            continue
+        }
+        $redist = Join-Path $root "VC\Redist\MSVC"
+        if (-not (Test-Path -LiteralPath $redist)) {
+            continue
+        }
+        $versions = Get-ChildItem -LiteralPath $redist -Directory | Sort-Object Name -Descending
+        foreach ($version in $versions) {
+            # The toolset version in the folder name follows Visual Studio, but the runtime files keep their names.
+            $x64 = Join-Path $version.FullName "x64"
+            $crt = Get-ChildItem -LiteralPath $x64 -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue |
+                Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "vcruntime140.dll") } |
+                Select-Object -First 1
+            if ($crt) {
+                return $crt.FullName
+            }
+        }
+    }
+    throw "The Visual C++ runtime was not found. Install the Visual Studio C++ build tools with the x64 redistributables."
+}
+
 function Find-WixBin {
     $candidates = @()
     if ($env:WIX) {
@@ -78,6 +111,18 @@ if (Test-Path -LiteralPath $work) {
 }
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
+# The executable links the Visual C++ runtime dynamically, so the package carries it beside the app.
+$runtimeSource = Find-VCRuntime
+$runtimeDir = Join-Path $work "runtime"
+New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
+foreach ($name in @("vcruntime140.dll", "vcruntime140_1.dll")) {
+    $source = Join-Path $runtimeSource $name
+    if (-not (Test-Path -LiteralPath $source)) {
+        throw "The Visual C++ runtime file '$source' is missing."
+    }
+    Copy-Item -LiteralPath $source -Destination (Join-Path $runtimeDir $name)
+}
+
 $wix = Find-WixBin
 $candle = Join-Path $wix "candle.exe"
 $light = Join-Path $wix "light.exe"
@@ -89,6 +134,7 @@ $light = Join-Path $wix "light.exe"
     "-dIconFile=$icon" `
     "-dLicenseFile=$license" `
     "-dLicenseRtf=$licenseRtf" `
+    "-dRuntimeDir=$runtimeDir" `
     -out (Join-Path $work "Elaris.wixobj") `
     (Join-Path $PSScriptRoot "Elaris.wxs")
 if ($LASTEXITCODE -ne 0) {

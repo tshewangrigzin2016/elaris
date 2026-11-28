@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The Windows installer: a per-machine MSI that installs elaris.exe, its icon, and the license, and puts
-  Elaris in the Start menu. Ladybird has no Windows port, so this build ships the browser interface only.
+  The Windows installer: a per-machine MSI that installs elaris.exe with the Visual C++ runtime it links,
+  its icon and the license, and puts Elaris in the Start menu. Ladybird has no Windows port, so this build
+  ships the browser interface only.
 
   candle.exe supplies the variables, and make-msi.ps1 sets them:
   ProductVersion is the MSI's numeric version, DisplayVersion the release name shown in Windows.
@@ -58,6 +59,11 @@
           <Component Id="ElarisLicense" Guid="BD8690D3-5DBC-4D41-BDFA-86E608FD0F3D" Win64="yes">
             <File Id="ElarisLicenseFile" Source="$(var.LicenseFile)" />
           </Component>
+          <!-- The Rust MSVC build uses the Visual C++ runtime; app-local copies keep a clean machine working. -->
+          <Component Id="ElarisRuntime" Guid="95C45860-40DE-405F-ABDD-4F42ADA96A53" Win64="yes">
+            <File Id="ElarisVCRuntime" Source="$(var.RuntimeDir)\vcruntime140.dll" KeyPath="yes" />
+            <File Id="ElarisVCRuntimeOne" Source="$(var.RuntimeDir)\vcruntime140_1.dll" />
+          </Component>
         </Directory>
       </Directory>
       <Directory Id="ProgramMenuFolder" />
@@ -66,6 +72,7 @@
     <Feature Id="Elaris" Title="Elaris" Level="1">
       <ComponentRef Id="ElarisExecutable" />
       <ComponentRef Id="ElarisLicense" />
+      <ComponentRef Id="ElarisRuntime" />
     </Feature>
   </Product>
 </Wix>

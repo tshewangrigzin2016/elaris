@@ -114,8 +114,10 @@ jobs:
           }
 
           $exe = Join-Path $env:ProgramFiles "Elaris\elaris.exe"
+          $runtime = Join-Path $env:ProgramFiles "Elaris\vcruntime140.dll"
           $shortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Elaris.lnk"
           if (-not (Test-Path -LiteralPath $exe)) { throw "The MSI did not install $exe" }
+          if (-not (Test-Path -LiteralPath $runtime)) { throw "The MSI did not install $runtime" }
           if (-not (Test-Path -LiteralPath $shortcut)) { throw "The MSI did not create $shortcut" }
 
           $remove = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v `"$log`"" -Wait -PassThru
