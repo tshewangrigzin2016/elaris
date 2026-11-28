@@ -6,7 +6,6 @@ name: Windows
 # Run it by hand from the Actions tab, or release.yml calls it to add the installer to a release.
 
 on:
-  push:
   workflow_dispatch:
     inputs:
       channel:
