@@ -147,7 +147,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # light leaves its debug symbols next to the package; they belong with the build, not in dist/.
-$wixpdb = "$output.wixpdb"
+$wixpdb = [System.IO.Path]::ChangeExtension($output, ".wixpdb")
 if (Test-Path -LiteralPath $wixpdb) {
     Move-Item -LiteralPath $wixpdb -Destination (Join-Path $work "Elaris.wixpdb") -Force
 }
