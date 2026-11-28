@@ -354,33 +354,39 @@ mod resolution_tests {
 
     #[test]
     fn windows_paths_follow_native_conventions() {
-        let home = Path::new("C:\\Users\\tester");
+        let home = Path::new("C:/Users/tester");
+        let local_app_data = home.join("AppData/Local");
+        let roaming_app_data = home.join("AppData/Roaming");
+        // An absolute native root of its own wins; elsewhere the home folder finds the same AppData folder.
         assert_eq!(
-            application_dir(
-                Platform::Windows,
-                Some(home),
-                Some(Path::new("C:\\Users\\tester\\AppData\\Local")),
-                false
-            ),
-            Some(PathBuf::from("C:\\Users\\tester\\AppData\\Local\\Elaris"))
+            application_dir(Platform::Windows, Some(home), Some(&local_app_data), false),
+            Some(local_app_data.join("Elaris"))
         );
         assert_eq!(
             config_directory(
                 Platform::Windows,
                 Some(home),
-                Some(Path::new("C:\\Users\\tester\\AppData\\Roaming")),
+                Some(&roaming_app_data),
                 false
             ),
-            Some(PathBuf::from("C:\\Users\\tester\\AppData\\Roaming\\Elaris"))
+            Some(roaming_app_data.join("Elaris"))
         );
         // Without the environment's AppData roots, the home folder still finds them.
         assert_eq!(
             application_dir(Platform::Windows, Some(home), None, true),
-            Some(home.join("AppData/Local/Elaris/development"))
+            Some(
+                home.join("AppData/Local")
+                    .join("Elaris")
+                    .join("development")
+            )
         );
         assert_eq!(
             config_directory(Platform::Windows, Some(home), None, true),
-            Some(home.join("AppData/Roaming/Elaris/development"))
+            Some(
+                home.join("AppData/Roaming")
+                    .join("Elaris")
+                    .join("development")
+            )
         );
     }
 
