@@ -12,12 +12,20 @@ on:
         description: "stable for tagged releases, canary for the nightly build"
         type: string
         default: stable
+      version:
+        description: "A release name to build by hand, such as v0.1.0-alpha.1; leaves the build as dev when empty"
+        type: string
+        default: ""
   workflow_call:
     inputs:
       channel:
         description: "stable for tagged releases, canary for the nightly build"
         type: string
         default: stable
+      version:
+        description: "A release name to build by hand; tagged releases and canaries name themselves"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -45,6 +53,7 @@ jobs:
         shell: bash
         env:
           CHANNEL: ${{ inputs.channel }}
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           if [ "$CHANNEL" = canary ]; then
             version="canary-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
@@ -56,8 +65,11 @@ jobs:
               channel=alpha
             fi
           else
-            version=dev
-            channel=alpha
+            version="${REQUESTED_VERSION:-dev}"
+            channel=stable
+            if [[ "$version" == *alpha* ]]; then
+              channel=alpha
+            fi
           fi
           # The MSI version is three numbers; the release name carries the prerelease suffix.
           if [[ "$version" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
