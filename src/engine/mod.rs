@@ -88,6 +88,13 @@ pub(crate) struct Surface {
     pub(crate) preview_source: PreviewSource,
 }
 
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "linux")),
+    allow(
+        clippy::derivable_impls,
+        reason = "the GPU surface field exists only where frames are shared with Rune's GPU"
+    )
+)]
 impl Default for Surface {
     fn default() -> Self {
         Self {
