@@ -516,11 +516,17 @@ jobs:
               exit 1
             fi
           done
-          # Drafts stay private until someone checks the artifacts and publishes them by hand.
-          gh release create "$TAG" "${assets[@]}" \
-            --draft --prerelease \
-            --title "Elaris ${TAG} (experimental alpha)" \
-            --notes "Experimental alpha builds of Elaris. The macOS and Linux archives ship Ladybird's engine; Windows has no Ladybird port yet, so its MSI is the browser interface alone. See each platform's BUILD-INFO.txt file for the exact revisions and verify the .sha256 checksum before running."
+          # Drafts stay private until someone checks the artifacts and publishes them by hand. A release that
+          # already exists, such as a hand-built Windows draft, gains the other platforms' assets instead of
+          # stopping the run.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" \
+              --draft --prerelease \
+              --title "Elaris ${TAG} (experimental alpha)" \
+              --notes "Experimental alpha builds of Elaris. The macOS and Linux archives ship Ladybird's engine; Windows has no Ladybird port yet, so its MSI is the browser interface alone. See each platform's BUILD-INFO.txt file for the exact revisions and verify the .sha256 checksum before running."
+          fi
 
   publish-canary:
     name: Publish rolling canary pre-release
