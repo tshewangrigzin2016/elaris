@@ -95,9 +95,15 @@ if ($LASTEXITCODE -ne 0) {
     throw "candle.exe failed with exit code $LASTEXITCODE"
 }
 
-& $light -nologo -ext WixUIExtension -cultures:en-us -pdb (Join-Path $work "Elaris.wixpdb") -out $output (Join-Path $work "Elaris.wixobj")
+& $light -nologo -ext WixUIExtension -cultures:en-us -out $output (Join-Path $work "Elaris.wixobj")
 if ($LASTEXITCODE -ne 0) {
     throw "light.exe failed with exit code $LASTEXITCODE"
+}
+
+# light leaves its debug symbols next to the package; they belong with the build, not in dist/.
+$wixpdb = "$output.wixpdb"
+if (Test-Path -LiteralPath $wixpdb) {
+    Move-Item -LiteralPath $wixpdb -Destination (Join-Path $work "Elaris.wixpdb") -Force
 }
 
 $size = [math]::Round((Get-Item -LiteralPath $output).Length / 1MB, 1)
