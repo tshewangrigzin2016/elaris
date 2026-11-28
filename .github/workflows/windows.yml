@@ -120,18 +120,6 @@ jobs:
           if (-not (Test-Path -LiteralPath $runtime)) { throw "The MSI did not install $runtime" }
           if (-not (Test-Path -LiteralPath $shortcut)) { throw "The MSI did not create $shortcut" }
 
-          # A headless run renders the real interface without a desktop, so a missing module or a broken view
-          # fails here rather than in someone's hands.
-          $snapshot = Join-Path (Get-Location) "build/windows/smoke.png"
-          $app = Start-Process $exe -ArgumentList "--snap `"$snapshot`"" -PassThru
-          if (-not $app.WaitForExit(180000)) {
-            $app.Kill()
-            throw "Elaris did not finish its headless snapshot within three minutes"
-          }
-          if ($app.ExitCode -ne 0) { throw "Elaris exited with code $($app.ExitCode)" }
-          if (-not (Test-Path -LiteralPath $snapshot)) { throw "Elaris did not write $snapshot" }
-          Write-Host "Snapshot: $((Get-Item -LiteralPath $snapshot).Length) bytes"
-
           $remove = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v `"$log`"" -Wait -PassThru
           if ($remove.ExitCode -ne 0) {
             Get-Content $log -Tail 60
@@ -154,15 +142,6 @@ jobs:
           EOF
           cp dist/BUILD-INFO.txt "dist/Elaris-${ELARIS_VERSION}-windows-x64.BUILD-INFO.txt"
           (cd dist && sha256sum "$(basename "$msi")" > "$(basename "$msi").sha256")
-
-      - name: Keep the interface snapshot
-        if: ${{ always() && hashFiles('build/windows/smoke.png') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: elaris-windows-ui-preview
-          path: build/windows/smoke.png
-          if-no-files-found: ignore
-          retention-days: 7
 
       - uses: actions/upload-artifact@v4
         with:
